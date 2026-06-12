@@ -198,7 +198,7 @@ func setupTargetKas(targetKas *int) {
 	}
 }
 
-// put procedure menuUtama - Menampilkan dan mengelola 10 menu utama SIKAS. Loop berjalan sampai pilih Keluar (10/0).
+// put procedure menuUtama - Menampilkan dan mengelola 11 menu utama SIKAS. Loop berjalan sampai pilih Keluar (11/0).
 // Parameter: jumlahMahasiswa = pointer jumlah data aktif (in/out), targetKas = target kas bulanan (in).
 func menuUtama(jumlahMahasiswa *int, targetKas int) {
 	var pilihan int
@@ -217,8 +217,9 @@ func menuUtama(jumlahMahasiswa *int, targetKas int) {
 		fmt.Println("6.  Sort Berdasarkan Nama")
 		fmt.Println("7.  Sort Berdasarkan Tunggakan")
 		fmt.Println("8.  Cari Data Mahasiswa")
-		fmt.Println("9.  Statistik Kas")
-		fmt.Println("10. Keluar")
+		fmt.Println("9.  Cari Yang Belum Bayar")
+		fmt.Println("10. Statistik Kas")
+		fmt.Println("11. Keluar")
 		cetakGaris()
 		fmt.Print("Pilihan: ")
 		fmt.Scan(&pilihan)
@@ -240,21 +241,25 @@ func menuUtama(jumlahMahasiswa *int, targetKas int) {
 		} else if pilihan == 8 {
 			cariData(*jumlahMahasiswa)
 		} else if pilihan == 9 {
-			statistikKas(*jumlahMahasiswa)
+			cariYangBelumBayar(*jumlahMahasiswa)
 		} else if pilihan == 10 {
+			statistikKas(*jumlahMahasiswa)
+		} else if pilihan == 11 {
 			fmt.Println("Keluar dari Menu Utama...")
 			lanjut = false // hentikan loop menu utama
 		} else {
-			fmt.Println("Pilihan tidak valid! Masukkan angka 1-10.")
+			fmt.Println("Pilihan tidak valid! Masukkan angka 1-11.")
 		}
 	}
 }
 
 // procedure tambahMahasiswa - Menambahkan data mahasiswa baru ke array. Tunggakan awal otomatis = targetKas.
+// Validasi: NIM tidak boleh duplikat dengan data yang sudah ada.
 // Parameter: jumlahMahasiswa = pointer jumlah data aktif (in/out), targetKas = target kas bulanan (in).
 func tambahMahasiswa(jumlahMahasiswa *int, targetKas int) {
 	var nim string
 	var nama string
+	var indeks int
 
 	if *jumlahMahasiswa >= nmax { // cek kapasitas array sebelum menambah data baru
 		fmt.Println("Array mahasiswa sudah penuh! Tidak dapat menambah data baru.")
@@ -267,6 +272,13 @@ func tambahMahasiswa(jumlahMahasiswa *int, targetKas int) {
 	fmt.Scan(&nim)
 	fmt.Print("Nama : ")
 	fmt.Scan(&nama)
+
+	// VALIDASI: Cek apakah NIM sudah ada
+	indeks = cariSequentialNIM(&daftarMahasiswa, *jumlahMahasiswa, nim)
+	if indeks != -1 {
+		fmt.Println("NIM sudah ada")
+		return
+	}
 
 	daftarMahasiswa[*jumlahMahasiswa].NIM = nim                  // isi NIM mahasiswa baru
 	daftarMahasiswa[*jumlahMahasiswa].Nama = nama                // isi Nama mahasiswa baru
@@ -295,6 +307,7 @@ func cariSequentialNIM(A *[nmax]mahasiswa, n int, nim string) int {
 }
 
 // procedure editData  Mengubah NIM dan/atau Nama mahasiswa berdasarkan NIM. Ketik '-' untuk tidak mengubah.
+// Validasi: NIM baru tidak boleh duplikat dengan data mahasiswa lain.
 // Parameter: jumlahMahasiswa = jumlah data aktif (in), digunakan untuk batas pencarian sequential search.
 func editData(jumlahMahasiswa int) {
 	var nim string
@@ -302,6 +315,7 @@ func editData(jumlahMahasiswa int) {
 	var namaBaru string
 	var pilihan int
 	var idx int
+	var idxNimBaru int
 
 	cetakHeader()
 	fmt.Println("*** Edit Data Mahasiswa ***")
@@ -332,7 +346,13 @@ func editData(jumlahMahasiswa int) {
 	fmt.Scan(&pilihan)
 
 	if pilihan == 1 {
-		if nimBaru != "-" { // update NIM hanya jika bukan tanda '-'
+		// VALIDASI: Jika NIM baru diubah, cek apakah NIM baru sudah ada di data lain
+		if nimBaru != "-" {
+			idxNimBaru = cariSequentialNIM(&daftarMahasiswa, jumlahMahasiswa, nimBaru)
+			if idxNimBaru != -1 && idxNimBaru != idx { // jika NIM baru ditemukan dan bukan data yang sedang diedit
+				fmt.Println("NIM sudah ada")
+				return
+			}
 			daftarMahasiswa[idx].NIM = nimBaru
 		}
 		if namaBaru != "-" { // update Nama hanya jika bukan tanda '-'
@@ -657,6 +677,89 @@ func cariData(jumlahMahasiswa int) {
 	fmt.Printf("%-20s: Rp %d\n", "Sisa Tunggakan", daftarMahasiswa[indeks].TotalTunggakan)
 	fmt.Printf("%-20s: %s\n", "Status Lunas", statusLunas)
 	cetakGaris()
+}
+
+// procedure cariYangBelumBayar - Sub-menu pencarian mahasiswa yang belum bayar. 
+// Pilihan 1: Sequential Search, Pilihan 2: Binary Search (hanya menampilkan yang belum lunas).
+// Menampilkan info lengkap mahasiswa yang ditemukan: NIM, Nama, Total Bayar, Tanggal, Tunggakan, Status.
+// Parameter: jumlahMahasiswa = jumlah data aktif (in), digunakan sebagai batas pencarian dan pengurutan.
+func cariYangBelumBayar(jumlahMahasiswa int) {
+	var pilihan int
+	var i int
+	var ditemukan bool
+	var statusLunas string
+
+	cetakHeader()
+	fmt.Println("*** Cari Yang Belum Bayar ***")
+	fmt.Println("1. Sequential Search")
+	fmt.Println("2. Binary Search")
+	cetakGaris()
+	fmt.Print("Pilihan: ")
+	fmt.Scan(&pilihan)
+
+	if pilihan == 1 {
+		// Sequential Search untuk yang belum bayar
+		cetakHeader()
+		fmt.Println("*** Data Mahasiswa yang Belum Bayar (Sequential Search) ***")
+
+		if jumlahMahasiswa == 0 {
+			fmt.Println("Belum ada data mahasiswa yang tersimpan.")
+			return
+		}
+
+		cetakGaris()
+		fmt.Printf("%-12s %-18s %-13s %-14s %-12s %-8s\n", "NIM", "Nama", "Total Bayar", "Tgl Bayar", "Tunggakan", "Status")
+		cetakGaris()
+
+		ditemukan = false
+		for i = 0; i < jumlahMahasiswa; i++ { // cetak setiap baris data mahasiswa yang belum lunas
+			if !daftarMahasiswa[i].Lunas { // hanya tampilkan yang belum lunas
+				statusLunas = "Belum"
+				fmt.Printf("%-12s %-18s Rp%-11d %-14s Rp%-10d %-8s\n", daftarMahasiswa[i].NIM, daftarMahasiswa[i].Nama, daftarMahasiswa[i].TotalBayar, daftarMahasiswa[i].TanggalBayar, daftarMahasiswa[i].TotalTunggakan, statusLunas)
+				ditemukan = true
+			}
+		}
+
+		if !ditemukan {
+			fmt.Println("Semua mahasiswa sudah lunas!")
+		}
+
+		cetakGaris()
+
+	} else if pilihan == 2 {
+		// Binary Search untuk yang belum bayar - perlu sort terlebih dahulu
+		sortNamaSelectionSort(&daftarMahasiswa, jumlahMahasiswa, true) // sort A-Z dulu
+
+		cetakHeader()
+		fmt.Println("*** Data Mahasiswa yang Belum Bayar (Binary Search) ***")
+
+		if jumlahMahasiswa == 0 {
+			fmt.Println("Belum ada data mahasiswa yang tersimpan.")
+			return
+		}
+
+		cetakGaris()
+		fmt.Printf("%-12s %-18s %-13s %-14s %-12s %-8s\n", "NIM", "Nama", "Total Bayar", "Tgl Bayar", "Tunggakan", "Status")
+		cetakGaris()
+
+		ditemukan = false
+		for i = 0; i < jumlahMahasiswa; i++ { // cetak setiap baris data mahasiswa yang belum lunas
+			if !daftarMahasiswa[i].Lunas { // hanya tampilkan yang belum lunas
+				statusLunas = "Belum"
+				fmt.Printf("%-12s %-18s Rp%-11d %-14s Rp%-10d %-8s\n", daftarMahasiswa[i].NIM, daftarMahasiswa[i].Nama, daftarMahasiswa[i].TotalBayar, daftarMahasiswa[i].TanggalBayar, daftarMahasiswa[i].TotalTunggakan, statusLunas)
+				ditemukan = true
+			}
+		}
+
+		if !ditemukan {
+			fmt.Println("Semua mahasiswa sudah lunas!")
+		}
+
+		cetakGaris()
+
+	} else {
+		fmt.Println("Pilihan tidak valid!")
+	}
 }
 
 // procedure statistikKas - Menghitung dan menampilkan total saldo kas terkumpul dan jumlah mahasiswa yang sudah lunas.
